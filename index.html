@@ -151,6 +151,8 @@ footer{padding:26px 0 40px;color:var(--ink-3);font-size:14px;display:flex;flex-w
 @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
 
 #lead{color:var(--accent);font-family:var(--display);font-weight:600;font-size:clamp(23px,2.4vw,30px);max-width:30ch}
+.telegram-help{flex-basis:100%;font-size:14px;line-height:1.6;color:var(--ink-2);margin-top:8px}
+.telegram-help[hidden]{display:none}.telegram-help a{color:var(--ink);text-decoration:underline}.telegram-help span{overflow-wrap:anywhere}.telegram-help button{font:inherit;color:var(--ink);background:transparent;border:0;text-decoration:underline;cursor:pointer;padding:4px 0;min-height:36px}
 </style>
 </head>
 <body>
@@ -254,12 +256,29 @@ footer{padding:26px 0 40px;color:var(--ink-3);font-size:14px;display:flex;flex-w
   links.filter((l) => l.k === 'telegram').forEach((l) => {
     const url = new URL(l.href);
     if (/_bot$/i.test(url.pathname)) url.searchParams.set('start', 'website');
-    l.href = url.href;
+    l.webHref = url.href;
+    l.username = url.pathname.replace(/^\/|\/$/g, '');
+    const appUrl = new URL('tg://resolve');
+    appUrl.searchParams.set('domain', l.username);
+    if (url.searchParams.has('start')) appUrl.searchParams.set('start', url.searchParams.get('start'));
+    l.href = appUrl.href;
   });
-  const ctaHtml = links.map((l, i) => `<a class="btn ${i === 0 ? 'btn-main' : 'btn-ghost'}" href="${esc(l.href)}" ${l.k === 'telegram' ? 'target="_self"' : 'target="_blank"'} rel="noopener" ${l.copy ? 'data-copy' : ''}>${ico[l.k]}${l.label}</a>`).join('') || '<span>Добавьте мессенджер: «добавь в витрину Telegram …»</span>';
-  document.querySelectorAll('[data-cta]').forEach((el) => { el.innerHTML = ctaHtml; });
+  const ctaHtml = links.map((l, i) => `<a class="btn ${i === 0 ? 'btn-main' : 'btn-ghost'}" href="${esc(l.href)}" ${l.k === 'telegram' ? 'target="_self"' : 'target="_blank"'} rel="noopener" ${l.k === 'telegram' ? 'data-telegram' : ''} ${l.copy ? 'data-copy' : ''}>${ico[l.k]}${l.label}</a>`).join('') || '<span>Добавьте мессенджер: «добавь в витрину Telegram …»</span>';
+  const telegram = links.find((l) => l.k === 'telegram');
+  const telegramHelp = telegram ? `<div class="telegram-help" hidden>Если Telegram не открылся: <a href="${esc(telegram.webHref)}" target="_blank" rel="noopener">открыть через браузер</a> или найти <span>${esc('@' + telegram.username)}</span>. <button type="button" data-telegram-copy>Скопировать имя бота</button></div>` : '';
+  document.querySelectorAll('[data-cta]').forEach((el) => { el.innerHTML = ctaHtml + telegramHelp; });
   const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3200); };
   document.addEventListener('click', (e) => {
+    const telegramButton = e.target.closest('[data-telegram]');
+    if (telegramButton) {
+      const help = telegramButton.closest('[data-cta]').querySelector('.telegram-help');
+      if (help) help.hidden = false;
+      return;
+    }
+    if (e.target.closest('[data-telegram-copy]')) {
+      navigator.clipboard.writeText('@' + telegram.username).then(() => toast('Имя бота скопировано – вставьте в поиск Telegram')).catch(() => toast('Найдите в Telegram: @' + telegram.username));
+      return;
+    }
     const a = e.target.closest('[data-copy]'); if (!a) return;
     try { navigator.clipboard.writeText(msg); toast('Текст сообщения скопирован – вставьте его в чат MAX'); } catch (_) {}
   });
